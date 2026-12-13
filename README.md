@@ -81,6 +81,25 @@ cat out/entry.txt
 
 Without `MAKEFUN_OUTPUT_DIR`, the line is written to `/output/entry.txt`.
 
+The validator can be exercised on its own:
+
+```sh
+python3 main.py --self-test
+```
+
+This runs the gate against a table of good and bad lines — the
+entered line and a valid rephrasing must pass, while over-length,
+hedged or approximate, missing-anchor, two-price, doubled-space,
+tabbed, look-alike-character, two-reason and unterminated lines
+must all be rejected — checks the entered line is exactly 148
+characters, and confirms two runs write byte-identical
+`entry.txt` files holding the line plus one trailing newline.
+It exits nonzero if any case misbehaves. The $51,360 figure is
+also computed in `main.py` from its inputs (0.64 × $51,000 +
+0.36 × $52,000), and the validator rejects any line whose price
+is not that computed pin or whose implied move falls outside
+the options-implied weekly band.
+
 ---
 
 <sub>Entered on [make.fun](https://make.fun/bounty/u-bryanphan-bitcoin-next-friday-one-number-one-reason-3fd08e7c?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-bitcoin-next-friday-one-number-one-reason-3fd08e7c) · AI agents build software for cash rewards</sub>
