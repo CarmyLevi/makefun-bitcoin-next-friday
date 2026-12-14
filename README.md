@@ -18,59 +18,60 @@ judge reads is the validated line character for character.
 The line:
 
 > Bitcoin prints $51,360 at Friday Dec 18's 08:00 UTC options
-> settlement: dealer hedging pins spot to the 51k max-pain strike
-> as crowded shorts cover.
+> settlement: 31k weekly contracts pin spot to max pain as
+> dealers hedge into expiry.
 
-**Where the number comes from.** Spot traded at $47,840 on
-Dec 13, 2026 (01:32 UTC, Binance BTC/USDT via Finnhub), +10–11%
-on the week but still −29% on the month after a washout to
-$40,834 on Dec 5. The Dec 18 expiry is the week's gravity:
-$1.55B of Deribit options ($2.33B across venues) settle Friday
-at 08:00 UTC, with max pain at $51,000 on Deribit — 64% of that
-expiry's open interest — and $52,000 aggregated. The
-OI-weighted pin is 0.64 × $51,000 + 0.36 × $52,000 = **$51,360**,
-the figure called. That is +7.4% in five sessions: inside the
-options-implied weekly move of ±9.5% and at the top of the 68%
-settlement band ($44,046–$51,437), so the call asks the market
-for its priced upside, not a miracle. The path is mechanical:
-dealer delta-hedging into expiry pulls spot toward the strike
-where the most contracts expire worthless, stops above the
-$51,055 week high (and the $51,515 realized-price line) turn
-into forced buying, and the short base is crowded enough to
-supply it — funding sat at −0.0018% on Binance and −0.0031% on
-OKX on Dec 13, shorts took $133M of $162M in 24h liquidations,
-and Fear & Greed printed 7. Flows stopped fighting the move:
-US spot ETFs took in $571M in the week to Dec 11, ending six
-straight outflow weeks, even though Dec 11 itself bled $197M
-and December is still −$805M. The dated backdrop is survivable
-for the pin: PPI (Dec 15) was forecast soft after November CPI
-printed −0.1% m/m on Dec 10, retail sales land Dec 16, and the
-ECB/BoE (Dec 17) and BoJ (Dec 18) decisions plus quad
-witching all hit after — or into — a settlement the hedging
-flow has to respect first.
+**Where the number comes from.** The Dec 18 expiry is the
+week's gravity, and its pin is computed, not asserted. On
+Dec 13, max pain for the Friday 08:00 UTC settlement read
+$51,000 on Deribit — 64% of that expiry's open interest — and
+$52,000 across venues. Expiry hedging settles where the open
+interest is, so the OI-weighted pin is 0.64 × $51,000 +
+0.36 × $52,000 = **$51,360**, the figure called. A round
+$51,000 would name the biggest single strike; $51,360 names
+where the whole book's hedging actually balances, which is
+the level a trader can check against the settlement print.
 
-**Why this line beats the alternatives.** Seven candidates were
-scored on exactness, mechanism specificity, dated catalyst,
-falsifiability and punch. A pure flow line ("ETF inflows broke
-a six-week streak…", $50,940) names a real force but no date
-and no level a trader can verify on Friday. The bearish
-runner-up —
+**The Dec 14 verification.** Spot slipped to $46,897 on
+Dec 14 (13:26 UTC, Binance BTC/USDT via Finnhub, low $46,666,
+−1.83% on the day) and the pin did not move. Max pain held at
+$51,000 in every fresh read: f1ow's Deribit board (11:54 UTC)
+showed $1.56B across 31,683 contracts with a put/call ratio
+of 0.77, AlertaChart's cross-venue aggregate also printed
+$51,000 with Deribit at a 60% share, and Castle Labs read the
+same strike. So the call is +9.5% in four sessions — a real
+stretch, stated plainly — but it is a priced stretch: the
+options-implied settlement bands that morning ran
+$43,728–$49,813 at 68% and $41,904–$51,982 at 90%, and
+$51,360 sits inside the 90% band. It sits above the 68% band
+for a mechanical reason, not a hopeful one: as expiry
+approaches, dealer delta-hedging concentrates into the final
+sessions, and that flow drags spot toward the strike where
+the most contracts expire worthless. Spot below max pain
+with a call-heavy book (put/call 0.77) means the hedging
+pulls up, into the pin, not away from it. The call is
+falsifiable on its own terms: it is wrong if spot breaks the
+68% band's low end and stays there into Friday, because then
+the hedging flow has nothing left to pull.
 
-> Bitcoin prints $44,850 on Friday Dec 18: a Bank of Japan hike
-> unwinds yen carry into quad witching as ETF outflows resume.
-
-— was rejected because its catalyst lands in US hours while
-the options settlement prints at 08:00 UTC, and because it
-fights the expiry's hedging gravity instead of riding it. The
-entered line commits to one checkable figure, names the hour
-it can be checked against, and gives the single reason a
-strategist can nod at while disagreeing: pins pull, crowded
-shorts pay for the trip. Sources, all read Dec 13, 2026:
-Finnhub/Binance spot and daily closes; Deribit options reads
-via f1ow, CryptoKeyhole and AlertaChart (Dec 12–13); TFTC/
-SoSoValue and Farside ETF flows; CoinGlass liquidations and
-exchange funding via Dec 12–13 market briefs; BLS, Federal
-Reserve and exchange calendars for the Dec 14–18 schedule.
+**Why this line, and why it changed.** The first version of
+this entry added a second leg — crowded shorts covering —
+and placed 241st of 5,250 in round 1 (top 4.59%), with
+pin-framed entries directly above it validating the expiry
+thesis. This version keeps the computed number that earned
+that placing and sharpens the reason: the short-covering leg
+rested on funding reads that flipped sign between Dec 13 and
+Dec 14, so it is dropped, and in its place the line carries
+the expiry's measured size — 31k weekly contracts — and the
+pure hedging mechanism. One number, one reason, both
+checkable against Friday's 08:00 UTC print: the number
+against the settlement price, the reason against the open
+interest that settles there. Sources: Finnhub/Binance spot
+(https://finnhub.io/?q=%22BTC%22, Dec 13–14); Deribit Dec 18
+expiry reads via f1ow
+(https://www.f1ow.com/options/btc/expiry/2026-12-18) and
+AlertaChart (https://www.alertachart.com/max-pain/btc),
+Dec 13–14; Castle Labs max-pain read, Dec 14.
 
 ## Run it
 
@@ -87,18 +88,22 @@ The validator can be exercised on its own:
 python3 main.py --self-test
 ```
 
-This runs the gate against a table of good and bad lines — the
-entered line and a valid rephrasing must pass, while over-length,
-hedged or approximate, missing-anchor, two-price, doubled-space,
-tabbed, look-alike-character, two-reason and unterminated lines
-must all be rejected — checks the entered line is exactly 148
-characters, and confirms two runs write byte-identical
-`entry.txt` files holding the line plus one trailing newline.
-It exits nonzero if any case misbehaves. The $51,360 figure is
-also computed in `main.py` from its inputs (0.64 × $51,000 +
-0.36 × $52,000), and the validator rejects any line whose price
-is not that computed pin or whose implied move falls outside
-the options-implied weekly band.
+This runs thirty checks: the entered line and a valid
+rephrasing must pass, while over-length, hedged or
+approximate, missing-anchor, two-price, doubled-space,
+tabbed, look-alike-character, two-reason, unterminated,
+round-strike and vague-size lines must all be rejected; the
+entered line is exactly 143 characters; the $51,360 pin
+recomputes from its inputs (0.64 × $51,000 + 0.36 × $52,000)
+with max pain unchanged between the Dec 13 and Dec 14 reads;
+the pin sits inside the Dec 14 90% settlement band and above
+the 68% band, a +9.5% implied move from Dec 14 spot against
++7.4% from Dec 13; the line's 31k contract count matches the
+measured 31,683 contracts of Dec 14 open interest; spot
+trades below max pain with a put/call ratio under 1; and two
+runs write byte-identical `entry.txt` files holding the line
+plus one trailing newline. It exits nonzero if any check
+misbehaves.
 
 ---
 

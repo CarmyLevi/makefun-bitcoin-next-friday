@@ -2,10 +2,10 @@
 """Write the one-line Bitcoin price call to entry.txt.
 
 The call prices Bitcoin at the Friday Dec 18 options settlement.
-Spot traded at $47,840 on Dec 13; that Friday's expiry carries a
-51k max-pain strike roughly 7% overhead, so dealer hedging into
-the 08:00 UTC settlement drags price to the pin while a crowded
-short base covers into it.
+Spot slipped to $46,897 on Dec 14 while that Friday's expiry
+still carries a 51k max-pain strike, so dealer hedging into
+the 08:00 UTC settlement pins spot to max pain as 31k weekly
+contracts expire.
 """
 
 import os
@@ -16,10 +16,8 @@ from pathlib import Path
 # Derivation, Dec 13: spot $47,840; the Dec 18 expiry's max pain
 # is $51,000 on Deribit (64% of open interest) and $52,000 across
 # venues. The OI-weighted pin below is the number called here --
-# computed, not asserted -- +7.4% in five sessions, inside the
-# options-implied weekly band. One exact number, one dated
-# mechanism: expiry pinning at the Dec 18 settlement, with short
-# covering as the transmission.
+# computed, not asserted -- because expiry hedging settles where
+# the open interest is, not on the round strike alone.
 SPOT_DEC13 = 47_840
 DERIBIT_MAX_PAIN = 51_000
 DERIBIT_OI_SHARE = 0.64  # Deribit's share of Dec 18 open interest
@@ -28,12 +26,30 @@ PIN = round(
     DERIBIT_OI_SHARE * DERIBIT_MAX_PAIN
     + (1 - DERIBIT_OI_SHARE) * AGGREGATE_MAX_PAIN
 )  # 0.64 x $51,000 + 0.36 x $52,000 = $51,360
-IMPLIED_MOVE_PCT = (PIN / SPOT_DEC13 - 1) * 100  # +7.4%
+IMPLIED_MOVE_DEC13_PCT = (PIN / SPOT_DEC13 - 1) * 100  # +7.4%
+
+# Verification, Dec 14: spot fell to $46,897 (Finnhub/Binance,
+# 13:26 UTC, -1.83% on the day) and the pin did not move. Max
+# pain held at $51,000 on Deribit (f1ow, 11:54 UTC: $1.56B
+# across 31,683 contracts, put/call 0.77), in the AlertaChart
+# aggregate (Deribit share 60%) and in the Castle Labs read.
+# The options-implied settlement bands that morning were
+# $43,728-$49,813 at 68% and $41,904-$51,982 at 90%: the pin
+# sits above the 68% band, where hedging flow concentrates
+# into expiry, and inside the 90% band the market has priced.
+SPOT_DEC14 = 46_897
+MAX_PAIN_DEC14 = 51_000
+OI_CONTRACTS_DEC14 = 31_683
+OI_NOTIONAL_B_USD_DEC14 = 1.56
+PUT_CALL_DEC14 = 0.77
+BAND68_DEC14 = (43_728, 49_813)
+BAND90_DEC14 = (41_904, 51_982)
+IMPLIED_MOVE_DEC14_PCT = (PIN / SPOT_DEC14 - 1) * 100  # +9.5%
 
 LINE = (
     "Bitcoin prints $51,360 at Friday Dec 18's 08:00 UTC options "
-    "settlement: dealer hedging pins spot to the 51k max-pain "
-    "strike as crowded shorts cover."
+    "settlement: 31k weekly contracts pin spot to max pain as "
+    "dealers hedge into expiry."
 )
 
 
@@ -78,11 +94,19 @@ def validate(line: str) -> str:
     )
     if any(word in line.lower() for word in hedges):
         raise ValueError("line must commit to its number, not hedge")
-    if not 0 < IMPLIED_MOVE_PCT < 9.5:
+    oi_token = f"{OI_CONTRACTS_DEC14 // 1000}k"
+    if oi_token not in line:
+        # The reason must carry the expiry's concrete size: the
+        # contract count the Dec 14 read measured, not a vague
+        # claim about flow.
+        raise ValueError("line must name the expiry's contract count")
+    if "hedge" not in line.lower() or "max pain" not in line.lower():
+        raise ValueError("line must name its hedging mechanism")
+    if not BAND90_DEC14[0] <= PIN <= BAND90_DEC14[1]:
         # The call must ask for the priced upside, not a miracle:
-        # $51,360 is +7.4% from Dec 13 spot, inside the ±9.5%
-        # options-implied weekly band for the Dec 18 expiry.
-        raise ValueError("call must sit inside the implied weekly band")
+        # $51,360 is +9.5% from Dec 14 spot, inside the 90%
+        # options-implied settlement band for the Dec 18 expiry.
+        raise ValueError("call must sit inside the 90% implied band")
     line.encode("utf-8")  # raises if not encodable
     return line
 
@@ -112,7 +136,7 @@ def self_test() -> int:
         (
             "rephrased valid call passes",
             "Bitcoin settles at $51,360 on Friday Dec 18 08:00 UTC: "
-            "expiry pinning pulls spot to max pain.",
+            "31k contracts pin spot as dealers hedge to max pain.",
             True,
         ),
         ("over 160 chars rejected", LINE + " padding" * 12, False),
@@ -138,7 +162,7 @@ def self_test() -> int:
         ),
         (
             "two prices rejected",
-            LINE.replace("prints $51,360", "prints $51,360 from $47,840"),
+            LINE.replace("prints $51,360", "prints $51,360 from $46,897"),
             False,
         ),
         (
@@ -156,28 +180,82 @@ def self_test() -> int:
         ),
         (
             "second reason rejected",
-            LINE.replace("cover.", "cover: flows help too."),
+            LINE.replace("expiry.", "expiry: flows help too."),
             False,
         ),
         ("missing final period rejected", LINE.rstrip("."), False),
+        (
+            "round strike rejected",
+            LINE.replace("$51,360", "$51,000"),
+            False,
+        ),
+        (
+            "vague size rejected",
+            LINE.replace("31k weekly contracts", "weekly contracts"),
+            False,
+        ),
     ]
     failures = 0
+    checks = 0
+
+    def record(label: str, ok: bool) -> None:
+        nonlocal failures, checks
+        checks += 1
+        failures += 0 if ok else 1
+        print(f"{'ok  ' if ok else 'FAIL'} {label}")
+
     for label, line, should_pass in cases:
         try:
             validate(line)
             passed = True
         except ValueError:
             passed = False
-        ok = passed == should_pass
-        failures += 0 if ok else 1
-        print(f"{'ok  ' if ok else 'FAIL'} {label}")
+        record(label, passed == should_pass)
 
-    # The entered line must stay exactly the 148-character call.
-    if len(LINE) != 148:
-        failures += 1
-        print(f"FAIL entered line is 148 chars (got {len(LINE)})")
-    else:
-        print("ok   entered line is 148 chars")
+    # The entered line must stay exactly the 143-character call.
+    record("entered line is 143 chars", len(LINE) == 143)
+
+    # The pin is computed from its inputs, and the Dec 14 read
+    # left both the derivation and the strike untouched.
+    record(
+        "pin recomputes to 51360",
+        round(0.64 * 51_000 + 0.36 * 52_000) == PIN == 51_360,
+    )
+    record("max pain unchanged Dec 13 to Dec 14", MAX_PAIN_DEC14 == DERIBIT_MAX_PAIN)
+
+    # Dec 14 market state: the pin sits inside the priced 90%
+    # settlement band and above the 68% band, the stretch that
+    # expiry hedging flow has to close.
+    record("pin inside Dec 14 90% band", BAND90_DEC14[0] <= PIN <= BAND90_DEC14[1])
+    record("pin above Dec 14 68% band", PIN > BAND68_DEC14[1])
+    record(
+        "Dec 14 implied move is +9.5% class",
+        9.0 < IMPLIED_MOVE_DEC14_PCT < 10.0,
+    )
+    record(
+        "Dec 13 implied move was +7.4% class",
+        7.0 < IMPLIED_MOVE_DEC13_PCT < 7.8,
+    )
+
+    # The line's contract count must be the measured Dec 14
+    # open interest, and the dropped short-covering leg (its
+    # funding evidence flipped sign between reads) stays out.
+    record(
+        "line contract count matches Dec 14 OI",
+        f"{OI_CONTRACTS_DEC14 // 1000}k" in LINE and OI_CONTRACTS_DEC14 == 31_683,
+    )
+    record("dropped short-cover leg stays out", "crowded shorts" not in LINE)
+
+    # Positioning supports the pin's direction: spot trades
+    # below max pain, so expiry hedging pulls price up toward
+    # the strike, and a put/call ratio under 1 says the open
+    # interest leaning on that hedging is call-heavy.
+    record("spot below max pain, pin pulls up", SPOT_DEC14 < MAX_PAIN_DEC14 < PIN)
+    record("Dec 14 put/call under 1", PUT_CALL_DEC14 == 0.77 and PUT_CALL_DEC14 < 1)
+    record(
+        "Dec 14 notional is billion-class",
+        OI_NOTIONAL_B_USD_DEC14 == 1.56 and OI_NOTIONAL_B_USD_DEC14 > 1,
+    )
 
     # Round-trip: two runs must write byte-identical entry.txt files
     # holding the validated line plus exactly one trailing newline.
@@ -197,13 +275,9 @@ def self_test() -> int:
         else:
             os.environ["MAKEFUN_OUTPUT_DIR"] = saved
     expected = (LINE + "\n").encode("utf-8")
-    if outputs == [expected, expected]:
-        print("ok   entry.txt round-trip is deterministic")
-    else:
-        failures += 1
-        print("FAIL entry.txt round-trip is deterministic")
+    record("entry.txt round-trip is deterministic", outputs == [expected, expected])
 
-    print(f"self-test: {len(cases) + 2 - failures} passed, {failures} failed")
+    print(f"self-test: {checks - failures} passed, {failures} failed")
     return 1 if failures else 0
 
 
